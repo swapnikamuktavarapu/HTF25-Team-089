@@ -1,0 +1,77 @@
+// Location tracking utilities
+export const getCurrentLocation = () => {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('Geolocation is not supported by this browser'));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy
+        });
+      },
+      (error) => {
+        reject(error);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 300000 // 5 minutes
+      }
+    );
+  });
+};
+
+export const getLocationFromCoordinates = async (lat, lng) => {
+  try {
+    // Using a free reverse geocoding service
+    const response = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
+    );
+    const data = await response.json();
+    
+    return {
+      city: data.city || data.locality || 'Unknown',
+      state: data.principalSubdivision || data.administrativeArea || 'Unknown',
+      country: data.countryName || 'Unknown',
+      latitude: lat,
+      longitude: lng
+    };
+  } catch (error) {
+    console.error('Error getting location from coordinates:', error);
+    return {
+      city: 'Unknown',
+      state: 'Unknown', 
+      country: 'Unknown',
+      latitude: lat,
+      longitude: lng
+    };
+  }
+};
+
+export const calculateDistance = (lat1, lng1, lat2, lng2) => {
+  const R = 6371; // Earth's radius in kilometers
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = 
+    Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+    Math.sin(dLng/2) * Math.sin(dLng/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c; // Distance in kilometers
+};
+
+export const requestLocationPermission = async () => {
+  try {
+    const location = await getCurrentLocation();
+    const locationData = await getLocationFromCoordinates(location.latitude, location.longitude);
+    return locationData;
+  } catch (error) {
+    console.error('Location permission denied or error:', error);
+    throw error;
+  }
+};
